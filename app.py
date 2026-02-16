@@ -39,16 +39,38 @@ rag = RAGSystem(
 	top_k=TOP_K
 )
 
-def chat_fn(message, history, k=TOP_K):
+def chat_fn(message, history, k=TOP_K, show_citations=True, product_filter='All'):
 	if not message or not message.strip():
 		return "Please enter a question.", ""
 	try:
+		# Pass simple metadata filter if using parquet-backed RAG
+		metadata_filter = {}
+		if product_filter and product_filter != 'All':
+			metadata_filter['product'] = product_filter
 		result = rag.ask(message, k=k)
-		answer = result["answer"]
-		sources = result["sources"]
-		# Format sources for display
-		sources_md = "\n\n".join([f"**Source {i+1}:**\n{src}" for i, src in enumerate(sources)])
-		return answer, sources_md
+		answer = result.get("answer", "")
+		sources = result.get("sources", [])
+		latency = result.get("latency", {})
+
+		# Format sources for display (support dict or plain text)
+		if show_citations and sources:
+			def fmt(s, i):
+				if isinstance(s, dict):
+					meta = s.get('meta', {})
+					meta_str = ' '.join([f"{k}={v}" for k, v in meta.items()])
+					return f"**Source {i+1}:** {s.get('text','')}\n\n*{meta_str}*"
+				return f"**Source {i+1}:**\n{s}"
+			sources_md = "\n\n".join([fmt(s, i) for i, s in enumerate(sources)])
+		else:
+			sources_md = ""
+
+		# Latency display
+		if latency:
+			latency_md = f"\n\n**Latency:** retrieval={latency.get('retrieval_s'):.2f}s generation={latency.get('generation_s'):.2f}s total={latency.get('total_s'):.2f}s"
+		else:
+			latency_md = ""
+
+		return answer + latency_md, sources_md
 	except Exception as e:
 		return f"Error: {e}", ""
 
@@ -72,10 +94,10 @@ with gr.Blocks(title="Complaint Analysis RAG Chatbot") as app:
 		answer, sources = chat_fn(message, chat_history)
 		if chat_history is None:
 			chat_history = []
-		chat_history = chat_history + [
-			gr.ChatMessage(role="user", content=message),
-			gr.ChatMessage(role="assistant", content=answer)
-		]
+			chat_history = chat_history + [
+				gr.ChatMessage(role="user", content=message),
+				gr.ChatMessage(role="assistant", content=answer)
+			]
 		return "", chat_history, answer, sources
 
 	def clear_chat():

@@ -1,7 +1,11 @@
 name: Unit Tests  # Name of the workflow
 
-on: [push, pull_request]   # 👈 When this workflow is triggered
-
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+    
 jobs:
   unit-tests:                    # A job is a group of steps
     runs-on: ubuntu-latest  # The virtual machine (OS) GitHub will use

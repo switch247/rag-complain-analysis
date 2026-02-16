@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import faiss
+import time
 from sentence_transformers import SentenceTransformer
 from transformers import pipeline
 
@@ -92,10 +93,18 @@ Answer:"""
         High-level function to run the full RAG pipeline.
         """
         k = k or self.top_k
+        t0 = time.time()
         context_chunks = self.retrieve(question, k=k)
+        t1 = time.time()
         answer = self.augment_and_generate(question, context_chunks)
+        t2 = time.time()
         return {
             "question": question,
             "answer": answer,
-            "sources": context_chunks[:2]
+            "sources": context_chunks[:2],
+            "latency": {
+                "retrieval_s": t1 - t0,
+                "generation_s": t2 - t1,
+                "total_s": t2 - t0,
+            }
         }
